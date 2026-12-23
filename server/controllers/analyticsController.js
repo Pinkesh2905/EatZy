@@ -1,5 +1,6 @@
 const Order = require('../models/Order');
 const User = require('../models/User');
+const Restaurant = require('../models/Restaurant');
 
 // @desc Get admin overview statistics
 // @route GET /api/analytics/admin
@@ -33,6 +34,13 @@ exports.getAdminStats = async (req, res) => {
 exports.getRestaurantStats = async (req, res) => {
     try {
         const { id } = req.params;
+        if (req.user.role !== 'admin') {
+            const restaurant = await Restaurant.findById(id).select('owner');
+            if (!restaurant) return res.status(404).json({ message: 'Restaurant not found' });
+            if (restaurant.owner.toString() !== req.user.id) {
+                return res.status(403).json({ message: 'Not authorized to view these analytics' });
+            }
+        }
         const orders = await Order.find({ restaurant: id });
         
         const revenue = orders.reduce((acc, order) => acc + order.totalPrice, 0);

@@ -1,6 +1,9 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 
+// Roles a person may pick when signing up. 'admin' is never self-assigned.
+const SELF_SIGNUP_ROLES = ['customer', 'restaurant_owner', 'home_chef', 'delivery_partner'];
+
 const generateToken = (id, role) => {
     return jwt.sign({ id, role }, process.env.JWT_SECRET, { expiresIn: '30d' });
 };
@@ -27,6 +30,10 @@ exports.register = async (req, res) => {
             return res.status(400).json({ message: 'Name, email and password are required' });
         }
 
+        if (role !== undefined && !SELF_SIGNUP_ROLES.includes(role)) {
+            return res.status(400).json({ message: 'Invalid role' });
+        }
+
         const normalizedEmail = email.trim().toLowerCase();
         const userExists = await User.findOne({ email: normalizedEmail });
         if (userExists) return res.status(400).json({ message: 'User already exists' });
@@ -35,7 +42,7 @@ exports.register = async (req, res) => {
             name: name.trim(),
             email: normalizedEmail,
             password,
-            role,
+            role: role || 'customer',
             phone,
             address
         });

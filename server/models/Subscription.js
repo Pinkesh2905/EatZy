@@ -7,7 +7,7 @@ const subscriptionSchema = new mongoose.Schema({
     price: { type: Number, required: true },
     startDate: { type: Date, default: Date.now },
     endDate: { type: Date, required: true },
-    status: { type: String, enum: ['active', 'expired', 'cancelled'], default: 'active' },
+    status: { type: String, enum: ['pending', 'active', 'expired', 'cancelled'], default: 'pending' },
     mealsPerWeek: { type: Number, required: true },
     remainingMeals: { type: Number, required: true },
     preferences: {

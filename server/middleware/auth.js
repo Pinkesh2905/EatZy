@@ -1,48 +1,34 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
-const protect = async (req, res, next) => {
-    const authHeader = req.headers.authorization;
+const signToken = (user) => jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-        try {
-            const token = authHeader.split(' ')[1];
-            const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-            const user = await User.findById(decoded.id).select('-password');
-            if (!user) {
-                return res.status(401).json({ message: 'Not authorized, user not found' });
-            }
-
-            req.user = {
-                id: user._id.toString(),
-                role: user.role,
-                name: user.name,
-                email: user.email,
-            };
-
-            return next();
-        } catch (error) {
-            return res.status(401).json({ message: 'Not authorized, token failed' });
-        }
+// Returns the signed-in user document, or null for a missing/invalid token.
+async function userFromToken(token) {
+    if (!token) return null;
+    let decoded;
+    try {
+        decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    } catch {
+        return null;
     }
+    return User.findById(decoded.id).select('-password');
+}
 
-    return res.status(401).json({ message: 'Not authorized, no token' });
+const protect = async (req, res, next) => {
+    const header = req.headers.authorization || '';
+    const user = await userFromToken(header.startsWith('Bearer ') ? header.slice(7) : null);
+    if (!user) return res.status(401).json({ message: 'Please sign in again' });
+    req.user = user;
+    req.userId = user._id.toString();
+    next();
 };
 
-const authorize = (...roles) => {
-    return (req, res, next) => {
-        if (!req.user) {
-            return res.status(401).json({ message: 'Not authorized' });
-        }
-
-        if (!roles.includes(req.user.role)) {
-            return res.status(403).json({ message: `Role ${req.user.role} is not authorized to access this route` });
-        }
-        next();
-    };
+const authorize = (...roles) => (req, res, next) => {
+    if (!roles.includes(req.user?.role)) {
+        return res.status(403).json({ message: 'Your account cannot do that' });
+    }
+    next();
 };
 
-const admin = authorize('admin');
-
-module.exports = { protect, authorize, admin };
+module.exports = { signToken, userFromToken, protect, authorize };
